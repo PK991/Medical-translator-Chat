@@ -17,12 +17,16 @@ header{background:var(--navy);color:#fff;padding:22px 5%;font-weight:800;font-si
 input,select{width:100%;padding:14px;border:1px solid var(--line);border-radius:13px;font-size:16px;margin:6px 0 14px;background:#fff}
 .row{display:flex;gap:10px}.row>*{flex:1}
 .hidden{display:none!important}
-.msgs{height:54vh;overflow:auto;padding-bottom:90px}
+.msgs{height:54vh;overflow-y:scroll;overflow-x:hidden;padding-bottom:90px;padding-right:8px;scrollbar-gutter:stable;scrollbar-color:#879aab #eef2f6;scrollbar-width:auto;overflow-anchor:none}
+.msgs::-webkit-scrollbar{width:12px}
+.msgs::-webkit-scrollbar-track{background:#eef2f6;border-radius:8px}
+.msgs::-webkit-scrollbar-thumb{background:#879aab;border-radius:8px;border:2px solid #eef2f6}
+.msgs:focus-visible{outline:2px solid #1767aa;outline-offset:2px}
 .msg{max-width:88%;background:#f3f6f9;border-radius:18px;padding:15px;margin:12px 0}
 .mine{margin-left:auto;background:#eaf3ff}
 .sender{font-weight:800;margin-bottom:8px}
 .lang{font-size:12px;color:#1767aa;font-weight:800;margin-top:10px}
-.txt{font-size:17px;line-height:1.45}
+.txt{font-size:17px;line-height:1.45;overflow-wrap:anywhere;user-select:text}
 .trans{border-top:1px solid var(--line);padding-top:9px;margin-top:9px}
 .composer{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 0;display:flex;gap:8px}
 .composer input{margin:0}
@@ -121,7 +125,7 @@ input,select{width:100%;padding:14px;border:1px solid var(--line);border-radius:
   </div>
 
   <div id="error"></div>
-  <div id="messages" class="msgs"></div>
+  <div id="messages" class="msgs" role="region" aria-label="Chat history" tabindex="0"></div>
 
   <div class="composer">
     <input id="message" autocomplete="off" placeholder="Type a message..." onkeydown="if(event.key==='Enter')send()">
@@ -140,6 +144,8 @@ let state={
 };
 let refreshTimer=null;
 let joinTimer=null;
+let renderedMessages=[];
+let renderedRoomId=null;
 
 function byId(id){ return document.getElementById(id); }
 
@@ -390,7 +396,9 @@ async function openRoom(){
 
 async function refresh(){
   if(!state.roomId) return;
-  const r=await api(`/api/rooms/${state.roomId}`);
+  const roomId=state.roomId;
+  const r=await api(`/api/rooms/${roomId}`);
+  if(state.roomId!==roomId || byId("chat").classList.contains("hidden")) return;
 
   byId("chatName").textContent=r.name;
   byId("chatMeta").textContent=`Room ${r.id} · ${r.participants.length} participant(s)`;
@@ -451,7 +459,14 @@ async function approve(requestId){
 }
 
 function renderMessages(ms){
-  byId("messages").innerHTML=ms.map(m=>`
+  const holder=byId("messages");
+  if(renderedRoomId!==state.roomId){
+    holder.innerHTML="";
+    holder.scrollTop=0;
+    renderedMessages=[];
+    renderedRoomId=state.roomId;
+  }
+  const next=ms.map(m=>`
     <div class="msg ${m.senderName===state.senderName?"mine":""}">
       <div class="sender">${esc(m.senderName)}</div>
       <div class="lang">Original · ${esc(m.sourceLanguage)}</div>
@@ -462,8 +477,21 @@ function renderMessages(ms){
           <div class="txt">${esc(t)}</div>
         </div>`).join("")}
     </div>
-  `).join("");
-  byId("messages").scrollTop=byId("messages").scrollHeight;
+  `);
+  // The normal chat history is append-only. Keep existing DOM nodes intact
+  // so polling and incoming messages do not disturb scroll or text selection.
+  const common=Math.min(renderedMessages.length,next.length);
+  const samePrefix=renderedMessages.slice(0,common).every((html,i)=>html===next[i]);
+  if(samePrefix){
+    if(next.length<=renderedMessages.length) return;
+    holder.insertAdjacentHTML("beforeend",next.slice(renderedMessages.length).join(""));
+  }else{
+    // A changed history must still render correctly without jumping to the bottom.
+    const position=holder.scrollTop;
+    holder.innerHTML=next.join("");
+    holder.scrollTop=position;
+  }
+  renderedMessages=next;
 }
 
 async function send(){
