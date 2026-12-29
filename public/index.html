@@ -26,7 +26,9 @@ input,select{width:100%;padding:14px;border:1px solid var(--line);border-radius:
 .mine{margin-left:auto;background:#eaf3ff}
 .sender{font-weight:800;margin-bottom:8px}
 .lang{font-size:12px;color:#1767aa;font-weight:800;margin-top:10px}
-.txt{font-size:17px;line-height:1.45;overflow-wrap:anywhere;user-select:text}
+.txt{font-size:17px;line-height:1.45;overflow-wrap:anywhere;user-select:text;text-align:start;unicode-bidi:isolate}
+.txt:lang(am),.txt:lang(ti){font-family:Inter,"Noto Sans Ethiopic",Nyala,"Abyssinica SIL",system-ui,Arial,sans-serif}
+#message{text-align:start}
 .trans{border-top:1px solid var(--line);padding-top:9px;margin-top:9px}
 .composer{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 0;display:flex;gap:8px}
 .composer input{margin:0}
@@ -128,7 +130,7 @@ input,select{width:100%;padding:14px;border:1px solid var(--line);border-radius:
   <div id="messages" class="msgs" role="region" aria-label="Chat history" tabindex="0"></div>
 
   <div class="composer">
-    <input id="message" autocomplete="off" placeholder="Type a message..." onkeydown="if(event.key==='Enter')send()">
+    <input id="message" dir="auto" autocomplete="off" placeholder="Type a message..." onkeydown="if(event.key==='Enter')send()">
     <button class="btn primary" onclick="send()">➤</button>
   </div>
 </section>
@@ -136,7 +138,13 @@ input,select{width:100%;padding:14px;border:1px solid var(--line);border-radius:
 </main>
 
 <script>
-const LANGS=["Arabic","Bengali","Burmese","Chinese","English","French","Italian","Japanese","Khmer","Russian","Thai","Turkish"];
+const LANGUAGE_CODES=new Map([["Afar","aa"],["Amharic","am"],["Arabic","ar"],["Bengali","bn"],["Burmese","my"],["Chinese","zh"],["English","en"],["French","fr"],["German","de"],["Hindi","hi"],["Indonesian","id"],["Italian","it"],["Japanese","ja"],["Khmer","km"],["Korean","ko"],["Lao","lo"],["Malay","ms"],["Nepali","ne"],["Oromo","om"],["Pashto","ps"],["Persian (Farsi)","fa"],["Polish","pl"],["Russian","ru"],["Somali","so"],["Spanish","es"],["Swahili","sw"],["Thai","th"],["Tigrinya","ti"],["Turkish","tr"],["Urdu","ur"],["Vietnamese","vi"]]);
+const LANGS=[...LANGUAGE_CODES.keys()];
+const RTL_LANGS=new Set(["Arabic","Pashto","Persian (Farsi)","Urdu"]);
+function textAttributes(language){
+  const code=LANGUAGE_CODES.get(language);
+  return `dir="${RTL_LANGS.has(language)?"rtl":"auto"}"${code?` lang="${code}"`:""}`;
+}
 let state={
   roomId:null,ownerToken:null,participantToken:null,
   senderName:"You",isOwner:false,
@@ -468,13 +476,13 @@ function renderMessages(ms){
   }
   const next=ms.map(m=>`
     <div class="msg ${m.senderName===state.senderName?"mine":""}">
-      <div class="sender">${esc(m.senderName)}</div>
+      <div class="sender" dir="auto">${esc(m.senderName)}</div>
       <div class="lang">Original · ${esc(m.sourceLanguage)}</div>
-      <div class="txt">${esc(m.text)}</div>
+      <div class="txt" ${textAttributes(m.sourceLanguage)}>${esc(m.text)}</div>
       ${Object.entries(m.translations).map(([l,t])=>`
         <div class="trans">
           <div class="lang">${esc(l)}</div>
-          <div class="txt">${esc(t)}</div>
+          <div class="txt" ${textAttributes(l)}>${esc(t)}</div>
         </div>`).join("")}
     </div>
   `);
