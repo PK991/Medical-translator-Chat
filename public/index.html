@@ -26,12 +26,12 @@ input,select{width:100%;padding:14px;border:1px solid var(--line);border-radius:
 .mine{margin-left:auto;background:#eaf3ff}
 .sender{font-weight:800;margin-bottom:8px}
 .lang{font-size:12px;color:#1767aa;font-weight:800;margin-top:10px}
-.txt{font-size:17px;line-height:1.45;overflow-wrap:anywhere;user-select:text;text-align:start;unicode-bidi:isolate}
+.txt{font-size:17px;line-height:1.45;overflow-wrap:anywhere;user-select:text;text-align:start;unicode-bidi:isolate;white-space:pre-wrap}
 .txt:lang(am),.txt:lang(ti){font-family:Inter,"Noto Sans Ethiopic",Nyala,"Abyssinica SIL",system-ui,Arial,sans-serif}
-#message{text-align:start}
+#message{width:100%;min-width:0;flex:1;margin:0;padding:14px;border:1px solid var(--line);border-radius:13px;background:#fff;color:inherit;font:inherit;font-size:16px;line-height:1.4;text-align:start;resize:none;min-height:52px;max-height:clamp(90px,35vh,240px);overflow-y:auto}
 .trans{border-top:1px solid var(--line);padding-top:9px;margin-top:9px}
-.composer{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 0;display:flex;gap:8px}
-.composer input{margin:0}
+.composer{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 0;display:flex;gap:8px;align-items:flex-end}
+.composer button{flex:0 0 auto;min-height:52px}
 .status{color:var(--muted);font-size:13px}
 .toprow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .error{background:#fff0f0;color:#9b1c1c;padding:10px;border-radius:10px;margin:10px 0}
@@ -130,8 +130,8 @@ input,select{width:100%;padding:14px;border:1px solid var(--line);border-radius:
   <div id="messages" class="msgs" role="region" aria-label="Chat history" tabindex="0"></div>
 
   <div class="composer">
-    <input id="message" dir="auto" autocomplete="off" placeholder="Type a message..." onkeydown="if(event.key==='Enter')send()">
-    <button class="btn primary" onclick="send()">➤</button>
+    <textarea id="message" rows="1" dir="auto" autocomplete="off" enterkeyhint="send" placeholder="Type a message..." aria-label="Message" oninput="resizeMessageBox()" onkeydown="handleMessageKeydown(event)"></textarea>
+    <button class="btn primary" onclick="send()" aria-label="Send message">➤</button>
   </div>
 </section>
 
@@ -175,6 +175,7 @@ function show(id){
   const target=byId(id);
   if(target) target.classList.remove("hidden");
   if(id==="home") renderRecentRooms();
+  if(id==="chat") resizeMessageBox();
 }
 
 function goHome(){
@@ -502,10 +503,30 @@ function renderMessages(ms){
   renderedMessages=next;
 }
 
+function resizeMessageBox(){
+  const box=byId("message");
+  if(!box || !box.getClientRects().length) return;
+  box.style.height="auto";
+  const border=box.offsetHeight-box.clientHeight;
+  box.style.height=(box.scrollHeight+border)+"px";
+}
+
+function handleMessageKeydown(event){
+  // Do not submit while an input method is composing a character.
+  if(event.isComposing || event.keyCode===229) return;
+  if(event.key==="Enter" && !event.shiftKey){
+    event.preventDefault();
+    send();
+  }
+}
+
+window.addEventListener("resize",resizeMessageBox);
+
 async function send(){
   const text=byId("message").value.trim();
   if(!text) return;
   byId("message").value="";
+  resizeMessageBox();
   byId("error").innerHTML="";
 
   try{
